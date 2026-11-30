@@ -517,7 +517,8 @@ a { color: var(--accent); }
   const oneSided = (s) => s.rest === 'min' || s.rest === 'max';
   const is1D = (s) => s.ay < 0 || oneSided(s);
   const needOf = (s) => (is1D(s) ? C.NEED_AXIS : C.NEED_STICK);
-  const guessRest = (a) => (a <= -0.9 ? 'min' : a >= 0.9 ? 'max' : 'center');
+  // Pedals often rest a little short of the end, so anything past 60% counts as an end.
+  const guessRest = (a) => (a <= -0.6 ? 'min' : a >= 0.6 ? 'max' : 'center');
 
   let dpr = window.devicePixelRatio || 1;
   const colors = {};
@@ -557,7 +558,7 @@ a { color: var(--accent); }
       learn.lo[j] = Math.min(learn.lo[j], a);
       learn.hi[j] = Math.max(learn.hi[j], a);
       if (!learn.moved[j] && learn.hi[j] - learn.lo[j] > 0.3) { learn.moved[j] = changed = true; learn.dwell[j] = [0, 0, 0]; }
-      learn.dwell[j][a <= -0.9 ? 0 : a >= 0.9 ? 2 : 1] += dt;
+      learn.dwell[j][a <= -0.6 ? 0 : a >= 0.6 ? 2 : 1] += dt;
     });
     return changed;
   }
@@ -598,6 +599,15 @@ a { color: var(--accent); }
     } catch (e) {}
     autoSlots = pad.mapping !== 'standard';
     return defaultSlots(pad);
+  }
+  // Hands off and a one-sided control reads mostly pressed: its rest end is the other one.
+  function fixReversed(pad) {
+    let flipped = false;
+    for (const s of slots) {
+      const v = oneSided(s) ? readSlot(pad, s) : null;
+      if (v && v[0] > 0.7) { s.rest = s.rest === 'min' ? 'max' : 'min'; flipped = true; }
+    }
+    if (flipped && !autoSlots) { saveSlots(); buildSetup(pad); }
   }
   function saveSlots() {
     try { if (padId) localStorage.setItem('controls:' + padId, JSON.stringify(slots)); } catch (e) {}
@@ -951,7 +961,7 @@ a { color: var(--accent); }
     const count = $('stCount');
     if (wiz.phase === 'count') {
       const pad = getPad();
-      if (pad) reguess(pad, true);
+      if (pad) { reguess(pad, true); fixReversed(pad); }
       const left = C.COUNTDOWN - (now - wiz.t0);
       if (left > 0) { setText(count, String(Math.ceil(left / 1000))); count.className = ''; return; }
       wiz.phase = 'sample';
@@ -1326,7 +1336,7 @@ a { color: var(--accent); }
       else draw(m.cv, v, trails[m.i], { range: 1 });
       let t;
       if (wiz && wiz.step !== 'rest') {
-        if (!springs(s)) t = 'skipped';
+        if (!springs(s)) t = 'hands-off only';
         else {
           const n = data[m.i][wiz.step].length, need = needOf(s);
           t = `<span class="dots${n >= need ? ' full' : ''}">${'<i class="on"></i>'.repeat(n)}${'<i></i>'.repeat(need - n)}</span>`;
