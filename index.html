@@ -118,6 +118,7 @@ button:disabled { opacity: .45; cursor: default; }
 #sStart .sub { color: var(--muted); margin: 0 0 20px; }
 .pick { margin-bottom: 18px; }
 .padhint { color: var(--warn); font-size: .9em; margin: 8px 0 0; }
+.padhint.info { color: var(--muted); }
 .padhint:empty { display: none; }
 .pick select { width: min(100%, 380px); padding: 10px 14px; border-radius: 12px; text-align: center; }
 .waiting { display: inline-flex; align-items: center; gap: 10px; color: var(--muted); padding: 10px 16px; border: 1px dashed var(--line); border-radius: 12px; }
@@ -153,6 +154,9 @@ button:disabled { opacity: .45; cursor: default; }
 .mini.is-bar canvas { width: 190px; height: 34px; }
 .views.bars { grid-template-columns: 1fr; gap: 4px; }
 .views.bars canvas { aspect-ratio: auto; height: 52px; }
+.mini.is-wheel canvas { width: 96px; height: 96px; }
+.views.wheelv { grid-template-columns: 104px 1fr; align-items: center; gap: 12px; }
+.views.wheelv figure:last-child canvas { aspect-ratio: auto; height: 52px; }
 @media (max-width: 560px) {
   #setupRows { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
   .srow.shead { display: none; }
@@ -213,7 +217,13 @@ button:disabled { opacity: .45; cursor: default; }
 /* bar guide for wheels / pedals / single axes */
 .g-bar { display: none; }
 [data-kind^=bar] .g-bar { display: inline; }
-[data-kind^=bar] .g-stick { display: none; }
+[data-kind^=bar] .g-stick, [data-kind=wheel] .g-stick { display: none; }
+.g-wheel { display: none; }
+[data-kind=wheel] .g-wheel { display: inline; }
+.g-rim { fill: none; stroke: var(--ring); stroke-width: 9; }
+.g-spoke { stroke: var(--ring); stroke-width: 7; stroke-linecap: round; }
+.g-hub { fill: var(--disc); stroke: var(--ring); stroke-width: 3; }
+.g-top { fill: var(--accent); }
 .g-track { fill: var(--disc); stroke: var(--ring); stroke-width: 1.5; }
 .g-knob { fill: var(--accent); display: none; }
 [data-kind=bar-center] .g-knob-c, [data-kind=bar-end] .g-knob-e { display: inline; }
@@ -363,7 +373,7 @@ a { color: var(--accent); }
     <details class="setup" id="setup">
       <summary id="setupSum">Controls</summary>
       <div id="setupRows"></div>
-      <p class="hint">Wheels, pedals, flight sticks and FPV radios get one control per axis. Use <b>Detect</b> or <b>+ Add control</b> and move it to map it, ✕ to drop unused axes. <i>Returns to</i>: pedals rest at an end, axes without a spring (throttles, wheels without force feedback) only get the hands-off test.</p>
+      <p class="hint">Wheels, pedals, flight sticks and FPV radios: every axis you move once is added. ✕ drops one, <b>Detect</b> remaps it. <i>Returns to</i>: pedals rest at an end, axes without a spring (throttles, wheels without force feedback) only get the hands-off test.</p>
     </details>
   </section>
 
@@ -390,7 +400,13 @@ a { color: var(--accent); }
             <circle class="g-knob g-knob-c" cx="60" cy="60" r="9"/>
             <circle class="g-knob g-knob-e" cx="19" cy="60" r="9"/>
           </g>
-          <text class="g-note" x="60" y="96">don’t touch</text>
+          <g class="g-wheel">
+            <circle class="g-rim" cx="60" cy="54" r="36"/>
+            <path class="g-spoke" d="M28 56h20M72 56h20M60 66v22"/>
+            <circle class="g-hub" cx="60" cy="58" r="11"/>
+            <rect class="g-top" x="56" y="14" width="8" height="10" rx="2"/>
+          </g>
+          <text class="g-note" x="60" y="106">don’t touch</text>
         </svg>
       </div>
       <div>
@@ -470,7 +486,16 @@ a { color: var(--accent); }
       flick: ['Snap back', 'Push each control all the way and let it spring back by itself, until its dots are full. Press Next for controls you can’t move.'],
       slow: ['Slow return', 'Move each control about halfway and let it return slowly, until its dots are full.'],
     },
+    wheel: {
+      rest: ['Hands off', 'Let go of the wheel and the pedals and don’t touch them.'],
+      flick: ['Snap back', 'Press each pedal all the way and let it spring back, until its dots are full. Press Next for pedals you can’t press.'],
+      slow: ['Slow return', 'Press each pedal about halfway and let it come back slowly, until its dots are full.'],
+    },
   };
+  // Racing wheels: axis 0 is the steering, drawn as a wheel. Without a game, most wheels have no centering force.
+  const WHEEL_RE = /wheel|racing|driving force|\bG(25|27|29|920|923)\b|\bT(150|248|300|500|GT)\b|\bTMX\b|fanatec|moza|simagic|simucube/i;
+  const isWheelPad = (pad) => !!pad && pad.mapping !== 'standard' && WHEEL_RE.test(pad.id);
+  const WHEEL_TURN = Math.PI * 2.5;   // ±1 = ±450°, a 900° wheel
   const REST_OPTS = [['center', 'center'], ['min', 'min end'], ['max', 'max end'], ['free', 'doesn’t spring back']];
   const DIRS = [['→', 'right'], ['↗', 'up-right'], ['↑', 'up'], ['↖', 'up-left'], ['←', 'left'], ['↙', 'down-left'], ['↓', 'down'], ['↘', 'down-right']];
   const VERDICTS = [[0.02, 'good', 'No drift'], [0.05, 'ok', 'Slight drift'], [0.10, 'warn', 'Noticeable drift'], [Infinity, 'bad', 'Strong drift']];
@@ -498,6 +523,7 @@ a { color: var(--accent); }
   let slots = defaultSlots(null);
   let data = [], trackers = [], trails = [];
   let wiz = null, detect = null, screen = 'start';
+  let learn = null, autoSlots = false;
   let minis = [], rcards = [];
 
   // ---------- setup ----------
@@ -509,19 +535,73 @@ a { color: var(--accent); }
         { name: 'Right stick', tag: 'R', ax: n > 2 ? 2 : -1, ay: n > 3 ? 3 : -1, rest: 'center' },
       ];
     }
-    // Wheels, pedals, flight sticks, FPV radios: one control per axis. Values beyond ±1 are hat switches.
-    return pad.axes.map((a, j) => ({ name: `Axis ${j}`, tag: '●', ax: j, ay: -1, rest: guessRest(a), auto: true }))
-      .filter((s) => Math.abs(pad.axes[s.ax]) <= 1.01);
+    return learnedSlots(pad);
+  }
+
+  // Wheels, pedals, flight sticks, FPV radios: one control per axis, added once it moves.
+  // Chrome reports such axes as 0 until the device first sends data, and unused axes stay at 0,
+  // so where an axis sits before it moves says nothing. Values beyond ±1 are hat switches.
+  function newLearn(pad) {
+    return { n: pad.axes.length, lo: [...pad.axes], hi: [...pad.axes], hat: pad.axes.map((a) => Math.abs(a) > 1.01),
+      moved: pad.axes.map(() => false), dwell: pad.axes.map(() => [0, 0, 0]), t: null };
+  }
+  function stepLearn(pad, now) {
+    if (!pad || !learn || learn.n !== pad.axes.length) return false;
+    const dt = learn.t == null ? 0 : Math.min(100, now - learn.t);
+    learn.t = now;
+    let changed = false;
+    pad.axes.forEach((a, j) => {
+      if (Math.abs(a) > 1.01) { if (!learn.hat[j]) changed = learn.hat[j] = true; return; }
+      learn.lo[j] = Math.min(learn.lo[j], a);
+      learn.hi[j] = Math.max(learn.hi[j], a);
+      if (!learn.moved[j] && learn.hi[j] - learn.lo[j] > 0.3) { learn.moved[j] = changed = true; learn.dwell[j] = [0, 0, 0]; }
+      learn.dwell[j][a <= -0.9 ? 0 : a >= 0.9 ? 2 : 1] += dt;
+    });
+    return changed;
+  }
+  // Where an axis spends most of its time is where it rests.
+  const dwellRest = (j) => { const d = learn.dwell[j]; return ['min', 'center', 'max'][d.indexOf(Math.max(...d))]; };
+  const autoName = (s) => (s.wheel ? 'Steering' : isWheelPad(getPad()) && oneSided(s) ? `Pedal · axis ${s.ax}` : `Axis ${s.ax}`);
+  function learnedSlots(pad) {
+    if (!learn) return [];
+    const wheel = isWheelPad(pad);
+    const out = [];
+    for (let j = 0; j < learn.n; j++) {
+      if (!learn.moved[j] || learn.hat[j]) continue;
+      const old = slots.find((s) => s.auto && s.ax === j);
+      const s = old || { tag: '●', ax: j, ay: -1, auto: true, wheel: wheel && j === 0 };
+      if (!old) s.rest = s.wheel ? 'free' : dwellRest(j);
+      s.name = autoName(s);
+      out.push(s);
+    }
+    return out;
+  }
+  // Auto controls: guess the rest end again (hands off at that moment).
+  function reguess(pad, fromNow) {
+    let changed = false;
+    for (const s of slots) {
+      if (!s.auto || s.wheel || s.ax < 0 || s.ax >= pad.axes.length) continue;
+      const r = fromNow ? guessRest(pad.axes[s.ax]) : dwellRest(s.ax);
+      if (r !== s.rest) { s.rest = r; s.name = autoName(s); changed = true; }
+    }
+    return changed;
   }
   function loadSlots(pad) {
+    autoSlots = false;
     try {
       const s = JSON.parse(localStorage.getItem('controls:' + pad.id));
-      if (Array.isArray(s) && s.length && s.every((x) => typeof x.ax === 'number' && typeof x.rest === 'string')) return s;
+      if (Array.isArray(s) && s.length && s.every((x) => typeof x.ax === 'number' && typeof x.rest === 'string')) {
+        if (!s.every((x) => x.auto)) return s;   // only keep setups the user edited
+      }
     } catch (e) {}
+    autoSlots = pad.mapping !== 'standard';
     return defaultSlots(pad);
   }
   function saveSlots() {
     try { if (padId) localStorage.setItem('controls:' + padId, JSON.stringify(slots)); } catch (e) {}
+  }
+  function forgetSlots() {
+    try { if (padId) localStorage.removeItem('controls:' + padId); } catch (e) {}
   }
   const isActive = (i) => slots[i] && slots[i].ax >= 0;
   const newData = () => ({ rest: null, flick: [], slow: [], jumps: [], origin: [0, 0], result: null, zone: 0 });
@@ -587,7 +667,10 @@ a { color: var(--accent); }
     if (id === padKey) return updateStartState();
     padKey = id;
     padId = pad ? pad.id : null;
+    learn = pad ? newLearn(pad) : null;
+    slots = [];
     slots = pad ? loadSlots(pad) : defaultSlots(null);
+    if (!pad) autoSlots = false;
     resetData();
     buildSetup(pad);
     buildMinis();
@@ -601,7 +684,11 @@ a { color: var(--accent); }
     const ok = !!pad && slots.some((s) => readSlot(pad, s));
     $('start').disabled = !ok;
     $('again').disabled = !ok;
-    $('padHint').textContent = pad && !ok ? 'No axes found on this device. Pick another controller or add a control below.' : '';
+    const hint = !pad ? ''
+      : autoSlots ? (slots.length ? 'Missing an axis? Move it once and it shows up.' : 'Move every control once (wheel, each pedal, levers) so it shows up here.')
+      : !ok ? 'No axes found on this device. Pick another controller or add a control below.' : '';
+    $('padHint').textContent = hint;
+    $('padHint').classList.toggle('info', autoSlots && !!slots.length);
     if (ok && screen === 'start' && document.activeElement === document.body) $('start').focus({ preventScroll: true });
   }
 
@@ -646,14 +733,24 @@ a { color: var(--accent); }
     if (!t) return;
     const ds = t.dataset;
     if (ds.remove != null) { slots.splice(+ds.remove, 1); slotsChanged(); return; }
-    if (ds.reset != null) { slots = defaultSlots(getPad()); slotsChanged(); return; }
+    if (ds.reset != null) {
+      const pad = getPad();
+      forgetSlots();
+      autoSlots = !!pad && pad.mapping !== 'standard';
+      slots = [];
+      slots = defaultSlots(pad);
+      return slotsChanged(false);
+    }
     if (ds.detect != null || ds.add != null) {
       detect = { i: ds.add != null ? -1 : +ds.detect, base: null, dev: null, t: null };
       t.textContent = 'Move it…';
       t.classList.add('detecting');
     }
   });
-  function slotsChanged() { saveSlots(); resetData(); buildSetup(getPad()); buildMinis(); updateStartState(); }
+  function slotsChanged(manual = true) {
+    if (manual) { autoSlots = false; for (const s of slots) s.auto = false; saveSlots(); }
+    resetData(); buildSetup(getPad()); buildMinis(); updateStartState();
+  }
 
   // Detect: watch which axes move most for 1.5 s after the first real movement.
   function stepDetect(now, pad) {
@@ -681,7 +778,7 @@ a { color: var(--accent); }
     minis = slots.map((s, i) => {
       if (!isActive(i)) return null;
       const el = document.createElement('div');
-      el.className = 'mini' + (is1D(s) ? ' is-bar' : '');
+      el.className = 'mini' + (s.wheel ? ' is-wheel' : is1D(s) ? ' is-bar' : '');
       el.innerHTML = `<canvas></canvas><div class="cap"><b>${esc(s.name)}</b> <span></span></div>`;
       live.appendChild(el);
       return { i, cv: el.querySelector('canvas'), val: el.querySelector('span') };
@@ -776,15 +873,16 @@ a { color: var(--accent); }
   function startTest() {
     // Auto-guessed controls: re-check where each axis rests now (some browsers report 0 until the axis first moves).
     const pad = getPad();
-    if (pad) for (const s of slots) if (s.auto && s.ax >= 0 && s.ax < pad.axes.length) s.rest = guessRest(pad.axes[s.ax]);
+    if (pad) reguess(pad, true);
     resetData();
     buildMinis();
     show('step');
     enterStep('rest');
   }
 
-  function guideKind() {
-    const act = slots.filter((s, i) => isActive(i));
+  function guideKind(step) {
+    const act = slots.filter((s, i) => isActive(i) && (step === 'rest' || springs(s)));
+    if (step === 'rest' && act.some((s) => s.wheel)) return 'wheel';
     if (act.some((s) => !is1D(s))) return 'stick';
     return act.length && act.every(oneSided) ? 'bar-end' : 'bar-center';
   }
@@ -793,14 +891,14 @@ a { color: var(--accent); }
     if (step !== 'rest' && !slots.some((s, i) => isActive(i) && springs(s))) return nextFrom(step);
     trackers = slots.map(newTracker);
     wiz = { step, phase: 'count', t0: performance.now() };
-    const text = isGamepad() ? TEXT.pad : TEXT.other;
+    const text = isGamepad() ? TEXT.pad : slots.some((s) => s.wheel) ? TEXT.wheel : TEXT.other;
     const idx = STEPS.indexOf(step);
     [...$('stepper').children].forEach((li, i) => {
       li.className = i < idx ? 'done' : i === idx ? 'now' : '';
       li.textContent = text[STEPS[i]][0];
     });
     $('guide').dataset.mode = step;
-    $('guide').dataset.kind = guideKind();
+    $('guide').dataset.kind = guideKind(step);
     $('stTitle').textContent = text[step][0];
     $('stText').textContent = text[step][1];
     $('stMsg').textContent = '';
@@ -850,6 +948,8 @@ a { color: var(--accent); }
   function stepRest(now, vals) {
     const count = $('stCount');
     if (wiz.phase === 'count') {
+      const pad = getPad();
+      if (pad) reguess(pad, true);
       const left = C.COUNTDOWN - (now - wiz.t0);
       if (left > 0) { setText(count, String(Math.ceil(left / 1000))); count.className = ''; return; }
       wiz.phase = 'sample';
@@ -862,7 +962,8 @@ a { color: var(--accent); }
       const ref = springs(slots[i]) ? [0, 0] : (wiz.samples[i][0] || v);
       if (dist(v, ref) > C.TOUCH) {
         enterStep('rest');
-        $('stMsg').textContent = `${slots[i].name} moved. Starting over. Wrong “Returns to” setting? Check the controls on the start page.`;
+        $('stMsg').textContent = slots[i].auto ? `${slots[i].name} moved. Starting over.`
+          : `${slots[i].name} moved. Starting over. Wrong “Returns to” setting? Check the controls on the start page.`;
         return;
       }
       wiz.samples[i].push(v);
@@ -982,7 +1083,7 @@ a { color: var(--accent); }
           <div><b class="${cls}">${pct(r.drift)}</b><span>${sp ? 'drift' : 'wobble'}</span></div>
           <div><b>${r.deadzone}%</b><span>deadzone</span></div>
         </div>
-        <div class="views${bar ? ' bars' : ''}">
+        <div class="views${s.wheel ? ' wheelv' : bar ? ' bars' : ''}">
           <figure><canvas></canvas><figcaption>Full range</figcaption></figure>
           <figure><canvas></canvas><figcaption>${zoomCap}</figcaption></figure>
         </div>
@@ -1176,7 +1277,7 @@ a { color: var(--accent); }
 
     if (!v) return;
     let x = X(v[0]);
-    const off = x < L + 4 * dpr || x > R - 4 * dpr;
+    const off = x < L - dpr || x > R + dpr;   // only beyond the shown range
     x = Math.min(R - 4 * dpr, Math.max(L + 4 * dpr, x));
     const col = o.zone != null ? (o.inside ? colors.in : colors.out) : colors.accent;
     ctx.strokeStyle = col; ctx.lineWidth = 2 * dpr;
@@ -1185,10 +1286,41 @@ a { color: var(--accent); }
     if (off) { ctx.lineWidth = 2.5 * dpr; ctx.stroke(); } else { ctx.fillStyle = col; ctx.fill(); }
   }
 
+  // Steering axis as a wheel, turned like the real one (±1 = ±450°). Zone: arc at the top of the rim.
+  function drawWheel(cv, v, o) {
+    const ctx = cv.getContext('2d');
+    const w = cv.width, h = cv.height;
+    if (w < 2) return;
+    ctx.clearRect(0, 0, w, h);
+    const cx = w / 2, cy = h / 2, R = Math.min(w, h) / 2 - 5 * dpr, rw = Math.max(5 * dpr, R * 0.16);
+    const top = -Math.PI / 2;
+    ctx.fillStyle = colors.disc; circle(ctx, cx, cy, R + rw / 2); ctx.fill();
+    if (o.zone != null) {
+      const zc = (o.zoneCenter ? o.zoneCenter[0] : 0) * WHEEL_TURN, zw = Math.max(o.zone * WHEEL_TURN, 0.02);
+      ctx.strokeStyle = o.inside ? colors.in : colors.accent; ctx.lineWidth = rw + 4 * dpr; ctx.lineCap = 'butt';
+      ctx.globalAlpha = 0.45;
+      ctx.beginPath(); ctx.arc(cx, cy, R, top + zc - zw, top + zc + zw); ctx.stroke();
+      ctx.globalAlpha = 1;
+    }
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.rotate(v ? v[0] * WHEEL_TURN : 0);
+    ctx.strokeStyle = colors.ring; ctx.lineCap = 'round';
+    ctx.lineWidth = rw; circle(ctx, 0, 0, R); ctx.stroke();
+    ctx.lineWidth = rw * 0.75;
+    ctx.beginPath(); ctx.moveTo(-R, R * 0.05); ctx.lineTo(-R * 0.3, R * 0.1); ctx.moveTo(R, R * 0.05); ctx.lineTo(R * 0.3, R * 0.1);
+    ctx.moveTo(0, R * 0.3); ctx.lineTo(0, R); ctx.stroke();
+    ctx.fillStyle = colors.disc; ctx.lineWidth = 2 * dpr; circle(ctx, 0, R * 0.08, R * 0.3); ctx.fill(); ctx.stroke();
+    const col = !v ? colors.muted : o.zone != null ? (o.inside ? colors.in : colors.out) : colors.accent;
+    ctx.fillStyle = col; rrect(ctx, -rw * 0.45, -R - rw * 0.65, rw * 0.9, rw * 1.3, 2 * dpr); ctx.fill();
+    ctx.restore();
+  }
+
   function drawMinis(vals) {
     for (const m of minis) {
       const v = vals[m.i], s = slots[m.i];
-      if (is1D(s)) drawBar(m.cv, v, { range: 1, oneSided: oneSided(s) });
+      if (s.wheel) drawWheel(m.cv, v, {});
+      else if (is1D(s)) drawBar(m.cv, v, { range: 1, oneSided: oneSided(s) });
       else draw(m.cv, v, trails[m.i], { range: 1 });
       let t;
       if (wiz && wiz.step !== 'rest') {
@@ -1208,7 +1340,10 @@ a { color: var(--accent); }
       const rel = v ? dist(v, d.origin) : null;
       const inside = v ? rel <= d.zone : false;
       const o = { zone: d.zone, zoneCenter: d.origin, inside, d };
-      if (is1D(s)) {
+      if (s.wheel) {
+        drawWheel(rc.full, v, o);
+        drawBar(rc.zoom, v, { ...o, range: d.result.range, center: d.origin, points: true, labels: true });
+      } else if (is1D(s)) {
         const one = oneSided(s);
         drawBar(rc.full, v, { ...o, range: 1, oneSided: one, jumps: true, labels: true });
         drawBar(rc.zoom, v, { ...o, range: d.result.range, center: d.origin, oneSided: one, points: true, labels: true });
@@ -1253,6 +1388,11 @@ a { color: var(--accent); }
   function frame(now) {
     if (now - lastRefresh > 1000) { lastRefresh = now; refreshPads(); }
     const pad = getPad();
+    const learned = stepLearn(pad, now);
+    if (autoSlots && pad && screen === 'start' && !detect) {
+      if (learned) { slots = learnedSlots(pad); resetData(); buildSetup(pad); buildMinis(); updateStartState(); }
+      else if (reguess(pad, false)) buildSetup(pad);
+    }
     const vals = slots.map((s) => readSlot(pad, s));
     handlePadNav(pad, now);
     if (detect) stepDetect(now, pad);
