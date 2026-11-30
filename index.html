@@ -607,7 +607,9 @@ a { color: var(--accent); }
       const v = oneSided(s) ? readSlot(pad, s) : null;
       if (v && v[0] > 0.7) { s.rest = s.rest === 'min' ? 'max' : 'min'; flipped = true; }
     }
+    if (flipped) for (const s of slots) if (s.auto) s.name = autoName(s);
     if (flipped && !autoSlots) { saveSlots(); buildSetup(pad); }
+    return flipped;
   }
   function saveSlots() {
     try { if (padId) localStorage.setItem('controls:' + padId, JSON.stringify(slots)); } catch (e) {}
@@ -885,7 +887,7 @@ a { color: var(--accent); }
   function startTest() {
     // Auto-guessed controls: re-check where each axis rests now (some browsers report 0 until the axis first moves).
     const pad = getPad();
-    if (pad) reguess(pad, true);
+    if (pad) reguess(pad, false);
     resetData();
     buildMinis();
     show('step');
@@ -960,10 +962,11 @@ a { color: var(--accent); }
   function stepRest(now, vals) {
     const count = $('stCount');
     if (wiz.phase === 'count') {
-      const pad = getPad();
-      if (pad) { reguess(pad, true); fixReversed(pad); }
       const left = C.COUNTDOWN - (now - wiz.t0);
       if (left > 0) { setText(count, String(Math.ceil(left / 1000))); count.className = ''; return; }
+      // Countdown over, hands should be off now: a pedal that reads mostly pressed has its ends swapped.
+      const pad = getPad();
+      if (pad && fixReversed(pad)) buildMinis();
       wiz.phase = 'sample';
       wiz.t0 = now;
       wiz.samples = slots.map(() => []);
@@ -1403,7 +1406,7 @@ a { color: var(--accent); }
     const learned = stepLearn(pad, now);
     if (autoSlots && pad && screen === 'start' && !detect) {
       if (learned) { slots = learnedSlots(pad); resetData(); buildSetup(pad); buildMinis(); updateStartState(); }
-      else if (reguess(pad, false)) buildSetup(pad);
+      else if (reguess(pad, false)) { buildSetup(pad); buildMinis(); }
     }
     const vals = slots.map((s) => readSlot(pad, s));
     handlePadNav(pad, now);
