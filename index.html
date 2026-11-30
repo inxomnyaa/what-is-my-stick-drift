@@ -135,10 +135,31 @@ button:disabled { opacity: .45; cursor: default; }
 .setup summary::-webkit-details-marker { display: none; }
 .setup summary::after { content: " ▾"; }
 .setup[open] summary::after { content: " ▴"; }
-.srow { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; padding: 8px 0; border-bottom: 1px solid var(--line); }
-.srow b { min-width: 6.5em; }
+#setupRows {
+  max-height: 230px; overflow: auto;
+  display: grid; grid-template-columns: minmax(4.5em, 1fr) auto auto auto auto; column-gap: 8px;
+}
+.srow {
+  grid-column: 1 / -1; display: grid; grid-template-columns: subgrid; align-items: center;
+  row-gap: 6px; padding: 6px 0; border-bottom: 1px solid var(--line);
+}
+.srow.shead { color: var(--muted); font-size: .85em; padding: 0 0 2px; }
+.srow b { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .srow select { padding: 3px 6px; border-radius: 8px; }
-.srow button { padding: 3px 10px; border-radius: 8px; margin-left: auto; }
+.srow button { padding: 3px 10px; border-radius: 8px; }
+.srow-btns { display: flex; gap: 6px; justify-content: flex-end; }
+.srow-add { display: flex; justify-content: center; gap: 8px; border-bottom: 0; }
+
+.mini.is-bar canvas { width: 190px; height: 34px; }
+.views.bars { grid-template-columns: 1fr; gap: 4px; }
+.views.bars canvas { aspect-ratio: auto; height: 52px; }
+@media (max-width: 560px) {
+  #setupRows { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .srow.shead { display: none; }
+  .srow b { grid-column: 1 / -1; }
+  .srow select { min-width: 0; width: 100%; }
+  .mini.is-bar canvas { width: 150px; }
+}
 .srow .detecting { border-color: var(--accent); color: var(--accent); }
 .setup .hint { color: var(--muted); margin: 8px 0 0; }
 
@@ -189,6 +210,33 @@ button:disabled { opacity: .45; cursor: default; }
 [data-mode=slow] .g-cap { animation: slow 8s ease-in-out infinite; }
 [data-mode=slow] .g-half, [data-mode=slow] .g-label { opacity: 1; }
 @keyframes spin { to { transform: rotate(360deg); } }
+/* bar guide for wheels / pedals / single axes */
+.g-bar { display: none; }
+[data-kind^=bar] .g-bar { display: inline; }
+[data-kind^=bar] .g-stick { display: none; }
+.g-track { fill: var(--disc); stroke: var(--ring); stroke-width: 1.5; }
+.g-knob { fill: var(--accent); display: none; }
+[data-kind=bar-center] .g-knob-c, [data-kind=bar-end] .g-knob-e { display: inline; }
+.g-mid { stroke: var(--accent); stroke-width: 1.2; stroke-dasharray: 3 3; display: none; }
+[data-kind=bar-center][data-mode=slow] .g-mid-c, [data-kind=bar-end][data-mode=slow] .g-mid-e { display: inline; }
+[data-kind=bar-center][data-mode=flick] .g-knob { animation: bcflick 4s infinite; }
+[data-kind=bar-center][data-mode=slow] .g-knob { animation: bcslow 7s ease-in-out infinite; }
+[data-kind=bar-end][data-mode=flick] .g-knob { animation: beflick 3.2s infinite; }
+[data-kind=bar-end][data-mode=slow] .g-knob { animation: beslow 6s ease-in-out infinite; }
+@keyframes bcflick {
+  0%, 10% { transform: translate(0, 0); } 16% { transform: translate(42px, 0); } 21% { transform: translate(-3px, 0); }
+  25%, 55% { transform: translate(0, 0); } 61% { transform: translate(-42px, 0); } 66% { transform: translate(3px, 0); }
+  70%, 100% { transform: translate(0, 0); }
+}
+@keyframes bcslow {
+  0%, 5% { transform: translate(0, 0); } 22%, 28% { transform: translate(20px, 0); }
+  45%, 55% { transform: translate(0, 0); } 72%, 78% { transform: translate(-20px, 0); } 95%, 100% { transform: translate(0, 0); }
+}
+@keyframes beflick {
+  0%, 15% { transform: translate(0, 0); } 28% { transform: translate(82px, 0); } 36% { transform: translate(82px, 0); }
+  42% { transform: translate(-2px, 0); } 46%, 100% { transform: translate(0, 0); }
+}
+@keyframes beslow { 0%, 8% { transform: translate(0, 0); } 35%, 45% { transform: translate(41px, 0); } 80%, 100% { transform: translate(0, 0); } }
 @keyframes flick {
   0%, 8% { transform: translate(0, 0); }
   11% { transform: translate(37px, 0); }
@@ -313,9 +361,9 @@ a { color: var(--accent); }
     <p class="navhint">Controller: D-pad moves · A selects · B goes back</p>
     <div id="startLive"></div>
     <details class="setup" id="setup">
-      <summary id="setupSum">Stick axes</summary>
+      <summary id="setupSum">Controls</summary>
       <div id="setupRows"></div>
-      <p class="hint">Flight stick, FPV radio or wheel? Press <b>Detect</b> and move the stick. Untick <i>springs back</i> for throttles, pedals and wheels without centering; they only get the hands-off test.</p>
+      <p class="hint">Wheels, pedals, flight sticks and FPV radios get one control per axis. Use <b>Detect</b> or <b>+ Add control</b> and move it to map it, ✕ to drop unused axes. <i>Returns to</i>: pedals rest at an end, axes without a spring (throttles, wheels without force feedback) only get the hands-off test.</p>
     </details>
   </section>
 
@@ -323,8 +371,9 @@ a { color: var(--accent); }
   <section id="sStep" hidden>
     <ol class="stepper" id="stepper"><li>Hands off</li><li>Flick</li><li>Slow move</li></ol>
     <div class="stepbody">
-      <div class="guide" id="guide" data-mode="rest">
+      <div class="guide" id="guide" data-mode="rest" data-kind="stick">
         <svg viewBox="0 0 120 120" aria-hidden="true">
+          <g class="g-stick">
           <circle class="g-base" cx="60" cy="60" r="50"/>
           <path class="g-cross" d="M10 60h100M60 10v100"/>
           <circle class="g-half" cx="60" cy="60" r="20"/>
@@ -333,6 +382,14 @@ a { color: var(--accent); }
           <circle class="g-ghost g1" cx="60" cy="60" r="12"/>
           <circle class="g-cap" cx="60" cy="60" r="12"/>
           <circle class="g-scan" cx="60" cy="60" r="20"/>
+          </g>
+          <g class="g-bar">
+            <rect class="g-track" x="8" y="50" width="104" height="20" rx="10"/>
+            <path class="g-mid g-mid-c" d="M40 45v30M80 45v30"/>
+            <path class="g-mid g-mid-e" d="M60 45v30"/>
+            <circle class="g-knob g-knob-c" cx="60" cy="60" r="9"/>
+            <circle class="g-knob g-knob-e" cx="19" cy="60" r="9"/>
+          </g>
           <text class="g-note" x="60" y="96">don’t touch</text>
         </svg>
       </div>
@@ -390,22 +447,31 @@ a { color: var(--accent); }
 (() => {
   const C = {
     COUNTDOWN: 3000, REST: 5000,
-    TOUCH: 0.3,          // hands-off step restarts if a stick moves further than this
-    NEED: 8,             // releases per stick in flick / slow steps
+    TOUCH: 0.3,          // hands-off step restarts if a control moves further than this
+    NEED_STICK: 8,       // releases per 2-axis stick in flick / slow steps
+    NEED_AXIS: 5,        // releases per single axis (wheel, pedal, …)
     FLICK_ARM: 0.7,      // a flick must reach this far out
     SLOW_ARM: 0.35,      // a slow move only needs about halfway
     SETTLED: 0.3,        // a release ends below this distance...
-    STILL_MS: 400,       // ...once the stick holds still this long
+    STILL_MS: 400,       // ...once the control holds still this long
     STILL_RANGE: 0.03,
     SPIKE: 0.08,         // jump size that counts as a glitch
     TRAIL: 40,
   };
   const STEPS = ['rest', 'flick', 'slow'];
-  const STEP_TEXT = {
-    rest: ['Hands off', 'Put the controller down and don’t touch it.'],
-    flick: ['Flick', `Flick each stick to the edge and let it snap back. New direction each time, ${C.NEED}× per stick.`],
-    slow: ['Slow move', `Push each stick about halfway, let it glide back slowly, then lift your thumb. ${C.NEED}× per stick.`],
+  const TEXT = {
+    pad: {
+      rest: ['Hands off', 'Put the controller down and don’t touch it.'],
+      flick: ['Flick', `Flick each stick to the edge and let it snap back. New direction each time, ${C.NEED_STICK}× per stick.`],
+      slow: ['Slow move', `Push each stick about halfway, let it glide back slowly, then lift your thumb. ${C.NEED_STICK}× per stick.`],
+    },
+    other: {
+      rest: ['Hands off', 'Let go of everything (wheel, pedals, sticks) and don’t touch it.'],
+      flick: ['Snap back', 'Push each control all the way and let it spring back by itself, until its dots are full. Press Next for controls you can’t move.'],
+      slow: ['Slow return', 'Move each control about halfway and let it return slowly, until its dots are full.'],
+    },
   };
+  const REST_OPTS = [['center', 'center'], ['min', 'min end'], ['max', 'max end'], ['free', 'doesn’t spring back']];
   const DIRS = [['→', 'right'], ['↗', 'up-right'], ['↑', 'up'], ['↖', 'up-left'], ['←', 'left'], ['↙', 'down-left'], ['↓', 'down'], ['↘', 'down-right']];
   const VERDICTS = [[0.02, 'good', 'No drift'], [0.05, 'ok', 'Slight drift'], [0.10, 'warn', 'Noticeable drift'], [Infinity, 'bad', 'Strong drift']];
   const RANGES = [0.05, 0.1, 0.15, 0.2, 0.3, 0.4, 0.5, 0.75, 1];
@@ -418,38 +484,49 @@ a { color: var(--accent); }
   const dist = (p, q = [0, 0]) => Math.hypot(p[0] - q[0], p[1] - q[1]);
   const dirOf = (p) => DIRS[(Math.round(Math.atan2(-p[1], p[0]) / (Math.PI / 4)) + 8) % 8];
 
+  // A slot is one control: a 2-axis stick (ax + ay) or a single axis (ay = -1).
+  // rest: 'center' | 'min' | 'max' (springs back to that end, e.g. a pedal) | 'free' (no spring).
+  const springs = (s) => s.rest !== 'free';
+  const oneSided = (s) => s.rest === 'min' || s.rest === 'max';
+  const is1D = (s) => s.ay < 0 || oneSided(s);
+  const needOf = (s) => (is1D(s) ? C.NEED_AXIS : C.NEED_STICK);
+  const guessRest = (a) => (a <= -0.9 ? 'min' : a >= 0.9 ? 'max' : 'center');
+
   let dpr = window.devicePixelRatio || 1;
   const colors = {};
   let padIndex = null, padId = null, padKey = null, lastKey = '';
   let slots = defaultSlots(null);
-  let data = [], trackers = [];
-  const trails = [[], []];
+  let data = [], trackers = [], trails = [];
   let wiz = null, detect = null, screen = 'start';
   let minis = [], rcards = [];
 
   // ---------- setup ----------
   function defaultSlots(pad) {
-    const n = pad ? pad.axes.length : 4;
-    const std = !pad || pad.mapping === 'standard';
-    return [
-      { name: std ? 'Left stick' : 'Stick A', tag: std ? 'L' : 'A', ax: n > 0 ? 0 : -1, ay: n > 1 ? 1 : -1, centered: true },
-      { name: std ? 'Right stick' : 'Stick B', tag: std ? 'R' : 'B', ax: n > 2 ? 2 : -1, ay: n > 3 ? 3 : -1, centered: true },
-    ];
+    if (!pad || pad.mapping === 'standard') {
+      const n = pad ? pad.axes.length : 4;
+      return [
+        { name: 'Left stick', tag: 'L', ax: n > 0 ? 0 : -1, ay: n > 1 ? 1 : -1, rest: 'center' },
+        { name: 'Right stick', tag: 'R', ax: n > 2 ? 2 : -1, ay: n > 3 ? 3 : -1, rest: 'center' },
+      ];
+    }
+    // Wheels, pedals, flight sticks, FPV radios: one control per axis. Values beyond ±1 are hat switches.
+    return pad.axes.map((a, j) => ({ name: `Axis ${j}`, tag: '●', ax: j, ay: -1, rest: guessRest(a), auto: true }))
+      .filter((s) => Math.abs(pad.axes[s.ax]) <= 1.01);
   }
   function loadSlots(pad) {
     try {
-      const s = JSON.parse(localStorage.getItem('slots:' + pad.id));
-      if (Array.isArray(s) && s.length === 2 && s.every((x) => typeof x.ax === 'number')) return s;
+      const s = JSON.parse(localStorage.getItem('controls:' + pad.id));
+      if (Array.isArray(s) && s.length && s.every((x) => typeof x.ax === 'number' && typeof x.rest === 'string')) return s;
     } catch (e) {}
     return defaultSlots(pad);
   }
   function saveSlots() {
-    try { if (padId) localStorage.setItem('slots:' + padId, JSON.stringify(slots)); } catch (e) {}
+    try { if (padId) localStorage.setItem('controls:' + padId, JSON.stringify(slots)); } catch (e) {}
   }
   const isActive = (i) => slots[i] && slots[i].ax >= 0;
   const newData = () => ({ rest: null, flick: [], slow: [], jumps: [], origin: [0, 0], result: null, zone: 0 });
   const newTracker = () => ({ armed: false, below: null, win: [], hist: [] });
-  function resetData() { data = slots.map(newData); trackers = slots.map(newTracker); }
+  function resetData() { data = slots.map(newData); trackers = slots.map(newTracker); trails = slots.map(() => []); }
   resetData();
 
   function readColors() {
@@ -464,8 +541,8 @@ a { color: var(--accent); }
   function sizeCanvases() {
     dpr = window.devicePixelRatio || 1;
     for (const cv of document.querySelectorAll('canvas')) {
-      const px = Math.max(1, Math.round(cv.clientWidth * dpr));
-      if (cv.width !== px) { cv.width = px; cv.height = px; }
+      const w = Math.max(1, Math.round(cv.clientWidth * dpr)), h = Math.max(1, Math.round(cv.clientHeight * dpr));
+      if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; }
     }
   }
   new ResizeObserver(sizeCanvases).observe(document.body);
@@ -473,14 +550,19 @@ a { color: var(--accent); }
   // ---------- controllers ----------
   const listPads = () => [...(navigator.getGamepads ? navigator.getGamepads() : [])].filter(Boolean);
   const getPad = () => (padIndex != null && navigator.getGamepads ? navigator.getGamepads()[padIndex] : null);
+  // Normalised reading: [0,0] is where the control rests (for pedals: released), 1 = full travel.
   function readSlot(pad, s) {
     if (!pad || s.ax < 0 || s.ax >= pad.axes.length) return null;
-    return [pad.axes[s.ax], s.ay >= 0 && s.ay < pad.axes.length ? pad.axes[s.ay] : 0];
+    const a = pad.axes[s.ax];
+    if (s.rest === 'min') return [(a + 1) / 2, 0];
+    if (s.rest === 'max') return [(1 - a) / 2, 0];
+    return [a, s.ay >= 0 && s.ay < pad.axes.length ? pad.axes[s.ay] : 0];
   }
   function shortName(id) {
     // Chrome: "Name (STANDARD GAMEPAD Vendor: 045e Product: 028e)", Firefox: "045e-028e-Name"
     return id.replace(/\s*\([^)]*(?:Vendor:|STANDARD GAMEPAD)[^)]*\)/i, '').replace(/^[0-9a-f]{4}-[0-9a-f]{4}-/i, '').trim() || id;
   }
+  const isGamepad = () => { const p = getPad(); return !!p && p.mapping === 'standard' && slots.every((s) => !is1D(s)); };
 
   function refreshPads() {
     const pads = listPads();
@@ -488,11 +570,10 @@ a { color: var(--accent); }
     if (key === lastKey) return;
     lastKey = key;
     if (!pads.some((p) => p.index === padIndex)) {
-      const usable = (p) => p.axes.length >= 2;
-      const best = pads.find((p) => p.mapping === 'standard' && usable(p)) || pads.find(usable) || pads[0];
+      const best = pads.find((p) => p.mapping === 'standard' && p.axes.length >= 2) || pads.find((p) => p.axes.length) || pads[0];
       padIndex = best ? best.index : null;
     }
-    $('padSelect').innerHTML = pads.map((p) => `<option value="${p.index}">${esc(shortName(p.id))}${p.axes.length ? '' : ' (no sticks)'}</option>`).join('');
+    $('padSelect').innerHTML = pads.map((p) => `<option value="${p.index}">${esc(shortName(p.id))}${p.axes.length ? '' : ' (no axes)'}</option>`).join('');
     $('padSelect').value = padIndex ?? '';
     $('padSelect').hidden = !pads.length;
     $('waiting').hidden = !!pads.length;
@@ -514,13 +595,13 @@ a { color: var(--accent); }
     updateStartState();
   }
 
-  // Only allow a test when the selected controller has at least one readable stick.
+  // Only allow a test when the selected controller has at least one readable control.
   function updateStartState() {
     const pad = getPad();
     const ok = !!pad && slots.some((s) => readSlot(pad, s));
     $('start').disabled = !ok;
     $('again').disabled = !ok;
-    $('padHint').textContent = pad && !ok ? 'No sticks found on this device. Pick another controller or set the axes below.' : '';
+    $('padHint').textContent = pad && !ok ? 'No axes found on this device. Pick another controller or add a control below.' : '';
     if (ok && screen === 'start' && document.activeElement === document.body) $('start').focus({ preventScroll: true });
   }
 
@@ -532,43 +613,64 @@ a { color: var(--accent); }
     const n = pad ? pad.axes.length : 0;
     const opts = (sel) => ['<option value="-1">–</option>']
       .concat(Array.from({ length: n }, (_, j) => `<option value="${j}"${j === sel ? ' selected' : ''}>Axis ${j}</option>`)).join('');
-    $('setupRows').innerHTML = slots.map((s, i) => `
+    const rest = (sel) => REST_OPTS.map(([v, l]) => `<option value="${v}"${v === sel ? ' selected' : ''}>${l}</option>`).join('');
+    $('setupRows').innerHTML = `<div class="srow shead"><span>Control</span><span>X axis</span><span>Y axis</span><span>Returns to</span><span></span></div>` + slots.map((s, i) => `
       <div class="srow">
-        <b>${esc(s.name)}</b>
-        <label>X <select data-i="${i}" data-k="ax">${opts(s.ax)}</select></label>
-        <label>Y <select data-i="${i}" data-k="ay">${opts(s.ay)}</select></label>
-        <label><input type="checkbox" data-i="${i}" data-k="centered"${s.centered ? ' checked' : ''}> springs back</label>
-        <button data-detect="${i}"${pad ? '' : ' disabled'}>Detect</button>
-      </div>`).join('');
+        <b title="${esc(s.name)}">${esc(s.name)}</b>
+        <select data-i="${i}" data-k="ax" aria-label="${esc(s.name)} X axis">${opts(s.ax)}</select>
+        <select data-i="${i}" data-k="ay" aria-label="${esc(s.name)} Y axis">${opts(s.ay)}</select>
+        <select class="rest" data-i="${i}" data-k="rest" aria-label="${esc(s.name)} returns to">${rest(s.rest)}</select>
+        <span class="srow-btns">
+          <button data-detect="${i}"${pad ? '' : ' disabled'}>Detect</button>
+          <button data-remove="${i}" aria-label="Remove ${esc(s.name)}">✕</button>
+        </span>
+      </div>`).join('') + `
+      <div class="srow srow-add">
+        <button data-add${pad ? '' : ' disabled'}>+ Add control</button>
+        <button data-reset${pad ? '' : ' disabled'}>Reset</button>
+      </div>`;
     const ax = (v) => (v < 0 ? '–' : v);
-    $('setupSum').textContent = 'Stick axes: ' + slots.map((s) => `${s.tag} ${ax(s.ax)}/${ax(s.ay)}`).join(' · ');
+    const label = (s) => (s.tag === 'L' || s.tag === 'R' ? `${s.tag} ${ax(s.ax)}/${ax(s.ay)}` : s.ay >= 0 ? `${ax(s.ax)}/${ax(s.ay)}` : `${ax(s.ax)}`);
+    $('setupSum').textContent = (slots.length ? 'Controls: ' + slots.map(label).join(' · ') : 'No controls');
   }
   $('setupRows').addEventListener('change', (e) => {
     const { i, k } = e.target.dataset;
     if (i == null) return;
-    slots[i][k] = k === 'centered' ? e.target.checked : +e.target.value;
+    const s = slots[i];
+    s[k] = k === 'rest' ? e.target.value : +e.target.value;
+    s.auto = false;
     slotsChanged();
   });
   $('setupRows').addEventListener('click', (e) => {
-    const i = e.target.dataset.detect;
-    if (i == null) return;
-    detect = { i: +i, base: null, dev: null, t: null };
-    e.target.textContent = 'Move it…';
-    e.target.classList.add('detecting');
+    const t = e.target.closest('button');
+    if (!t) return;
+    const ds = t.dataset;
+    if (ds.remove != null) { slots.splice(+ds.remove, 1); slotsChanged(); return; }
+    if (ds.reset != null) { slots = defaultSlots(getPad()); slotsChanged(); return; }
+    if (ds.detect != null || ds.add != null) {
+      detect = { i: ds.add != null ? -1 : +ds.detect, base: null, dev: null, t: null };
+      t.textContent = 'Move it…';
+      t.classList.add('detecting');
+    }
   });
   function slotsChanged() { saveSlots(); resetData(); buildSetup(getPad()); buildMinis(); updateStartState(); }
 
+  // Detect: watch which axes move most for 1.5 s after the first real movement.
   function stepDetect(now, pad) {
     if (!pad) { detect = null; return; }
     if (!detect.base) { detect.base = [...pad.axes]; detect.dev = pad.axes.map(() => 0); return; }
-    pad.axes.forEach((a, j) => { detect.dev[j] = Math.max(detect.dev[j], Math.abs(a - detect.base[j])); });
+    pad.axes.forEach((a, j) => { if (Math.abs(a) <= 1.01) detect.dev[j] = Math.max(detect.dev[j], Math.abs(a - detect.base[j])); });
     if (detect.t == null) { if (Math.max(...detect.dev) > 0.5) detect.t = now; return; }
     if (now - detect.t < 1500) return;
     const pick = detect.dev.map((d, j) => [d, j]).filter(([d]) => d > 0.3)
       .sort((a, b) => b[0] - a[0]).slice(0, 2).map(([, j]) => j).sort((a, b) => a - b);
-    const s = slots[detect.i];
+    let s = slots[detect.i];
+    if (!s) { s = { name: `Control ${slots.length + 1}`, tag: '●', rest: 'center' }; slots.push(s); }
     s.ax = pick.length ? pick[0] : -1;
     s.ay = pick.length > 1 ? pick[1] : -1;
+    if (pick.length === 1 && s.rest !== 'free') s.rest = guessRest(detect.base[pick[0]]);
+    if (pick.length > 1 && oneSided(s)) s.rest = 'center';
+    s.auto = false;
     detect = null;
     slotsChanged();
   }
@@ -579,7 +681,7 @@ a { color: var(--accent); }
     minis = slots.map((s, i) => {
       if (!isActive(i)) return null;
       const el = document.createElement('div');
-      el.className = 'mini';
+      el.className = 'mini' + (is1D(s) ? ' is-bar' : '');
       el.innerHTML = `<canvas></canvas><div class="cap"><b>${esc(s.name)}</b> <span></span></div>`;
       live.appendChild(el);
       return { i, cv: el.querySelector('canvas'), val: el.querySelector('span') };
@@ -672,25 +774,40 @@ a { color: var(--accent); }
   }
 
   function startTest() {
+    // Auto-guessed controls: re-check where each axis rests now (some browsers report 0 until the axis first moves).
+    const pad = getPad();
+    if (pad) for (const s of slots) if (s.auto && s.ax >= 0 && s.ax < pad.axes.length) s.rest = guessRest(pad.axes[s.ax]);
     resetData();
+    buildMinis();
     show('step');
     enterStep('rest');
   }
 
+  function guideKind() {
+    const act = slots.filter((s, i) => isActive(i));
+    if (act.some((s) => !is1D(s))) return 'stick';
+    return act.length && act.every(oneSided) ? 'bar-end' : 'bar-center';
+  }
+
   function enterStep(step) {
-    if (step !== 'rest' && !slots.some((s, i) => isActive(i) && s.centered)) return nextFrom(step);
+    if (step !== 'rest' && !slots.some((s, i) => isActive(i) && springs(s))) return nextFrom(step);
     trackers = slots.map(newTracker);
     wiz = { step, phase: 'count', t0: performance.now() };
+    const text = isGamepad() ? TEXT.pad : TEXT.other;
     const idx = STEPS.indexOf(step);
-    [...$('stepper').children].forEach((li, i) => { li.className = i < idx ? 'done' : i === idx ? 'now' : ''; });
+    [...$('stepper').children].forEach((li, i) => {
+      li.className = i < idx ? 'done' : i === idx ? 'now' : '';
+      li.textContent = text[STEPS[i]][0];
+    });
     $('guide').dataset.mode = step;
-    $('stTitle').textContent = STEP_TEXT[step][0];
-    $('stText').textContent = STEP_TEXT[step][1];
+    $('guide').dataset.kind = guideKind();
+    $('stTitle').textContent = text[step][0];
+    $('stText').textContent = text[step][1];
     $('stMsg').textContent = '';
     $('stCount').textContent = '';
     $('stCount').hidden = step !== 'rest';
     $('stProg').hidden = true;
-    $('skip').textContent = step === 'slow' ? 'Skip to results' : 'Skip';
+    $('skip').textContent = step === 'rest' ? 'Skip' : step === 'slow' ? 'Results' : 'Next';
   }
 
   function nextFrom(step) {
@@ -716,7 +833,7 @@ a { color: var(--accent); }
     let complete = true, any = false;
     slots.forEach((s, i) => {
       const v = vals[i];
-      if (!v || !s.centered) return;
+      if (!v || !springs(s)) return;
       any = true;
       const tr = trackers[i];
       if (!isFlick) {
@@ -724,8 +841,8 @@ a { color: var(--accent); }
         if (j) data[i].jumps.push(j);
       }
       const settled = trackRelease(tr, v, now, isFlick ? C.FLICK_ARM : C.SLOW_ARM);
-      if (settled && data[i][list].length < C.NEED) data[i][list].push(settled);
-      if (data[i][list].length < C.NEED) complete = false;
+      if (settled && data[i][list].length < needOf(s)) data[i][list].push(settled);
+      if (data[i][list].length < needOf(s)) complete = false;
     });
     if (complete && any) nextFrom(list);
   }
@@ -742,10 +859,10 @@ a { color: var(--accent); }
     for (let i = 0; i < slots.length; i++) {
       const v = vals[i];
       if (!v) continue;
-      const ref = slots[i].centered ? [0, 0] : (wiz.samples[i][0] || v);
+      const ref = springs(slots[i]) ? [0, 0] : (wiz.samples[i][0] || v);
       if (dist(v, ref) > C.TOUCH) {
         enterStep('rest');
-        $('stMsg').textContent = `${slots[i].name} moved. Starting over.`;
+        $('stMsg').textContent = `${slots[i].name} moved. Starting over. Wrong “Returns to” setting? Check the controls on the start page.`;
         return;
       }
       wiz.samples[i].push(v);
@@ -758,7 +875,7 @@ a { color: var(--accent); }
     if (p >= 1) {
       wiz.samples.forEach((s, i) => {
         if (!s.length) return;
-        data[i].rest = analyseRest(s, slots[i].centered);
+        data[i].rest = analyseRest(s, springs(slots[i]));
         data[i].origin = data[i].rest.origin;
       });
       nextFrom('rest');
@@ -780,7 +897,7 @@ a { color: var(--accent); }
     return { samples, mean, origin, max, maxP, jitter: Math.sqrt(v / samples.length) };
   }
 
-  // A release: stick went past `armAt`, then came back and holds still near the center.
+  // A release: control went past `armAt`, then came back and holds still near its rest position.
   function trackRelease(tr, v, now, armAt) {
     if (dist(v) > armAt) { tr.armed = true; tr.below = null; tr.win.length = 0; return null; }
     if (!tr.armed) return null;
@@ -800,7 +917,7 @@ a { color: var(--accent); }
     return m;
   }
 
-  // A glitch: the reading jumps away and straight back while the stick moves slowly.
+  // A glitch: the reading jumps away and straight back while the control moves slowly.
   function detectSpike(tr, v) {
     const h = tr.hist, last = h[h.length - 1];
     if (last && last[0] === v[0] && last[1] === v[1]) return null;
@@ -845,24 +962,29 @@ a { color: var(--accent); }
     data.forEach((d, i) => {
       const r = d.result;
       if (!r) return;
-      const s = slots[i];
+      const s = slots[i], bar = is1D(s), sp = springs(s);
       const [, cls, title] = r.verdict;
-      const fact = (label, p, val) => (p
-        ? `<li>${label} <b>${pct(val ?? dist(p, d.origin))}</b> <span title="pulls ${dirOf([p[0] - d.origin[0], p[1] - d.origin[1]])[1]}">${dist(p, d.origin) >= 0.005 ? dirOf([p[0] - d.origin[0], p[1] - d.origin[1]])[0] : ''}</span></li>`
-        : `<li>${label} –</li>`);
+      const arrow = (p) => {
+        const rel = [p[0] - d.origin[0], p[1] - d.origin[1]];
+        if (oneSided(s) || dist(rel) < 0.005) return '';
+        const [a, word] = dirOf(rel);
+        return ` <span title="pulls ${word}">${a}</span>`;
+      };
+      const fact = (label, p, val) => (p ? `<li>${label} <b>${pct(val ?? dist(p, d.origin))}</b>${arrow(p)}</li>` : `<li>${label} –</li>`);
       const maxJump = d.jumps.reduce((m, j) => Math.max(m, j[2]), 0);
       const sliderMax = Math.max(20, Math.ceil(r.drift * 200));
+      const zoomCap = oneSided(s) ? `Zoom: 0–${fmtR(r.range)}` : `Zoom: ±${fmtR(r.range)}`;
       const el = document.createElement('article');
       el.className = 'rcard';
       el.innerHTML = `
         <header><h3>${esc(s.name)}</h3><span class="badge ${cls}">${title}</span></header>
         <div class="nums">
-          <div><b class="${cls}">${pct(r.drift)}</b><span>${s.centered ? 'drift' : 'wobble'}</span></div>
+          <div><b class="${cls}">${pct(r.drift)}</b><span>${sp ? 'drift' : 'wobble'}</span></div>
           <div><b>${r.deadzone}%</b><span>deadzone</span></div>
         </div>
-        <div class="views">
+        <div class="views${bar ? ' bars' : ''}">
           <figure><canvas></canvas><figcaption>Full range</figcaption></figure>
-          <figure><canvas></canvas><figcaption>Zoom: ±${fmtR(r.range)}</figcaption></figure>
+          <figure><canvas></canvas><figcaption>${zoomCap}</figcaption></figure>
         </div>
         <div class="zone">
           <label>Drift zone <input type="range" min="0" max="${sliderMax}" step="0.5" value="${r.deadzone}"><output>${r.deadzone}%</output></label>
@@ -871,14 +993,14 @@ a { color: var(--accent); }
         <p class="cover"></p>
         <ul class="facts">
           ${d.rest ? fact('At rest', d.rest.maxP, d.rest.max) : '<li>At rest –</li>'}
-          ${s.centered ? fact('Flicks', r.wf) + fact('Slow', r.ws) : ''}
-          ${s.centered && (r.ws || d.jumps.length) ? `<li>Jumps <b>${d.jumps.length}</b></li>` : ''}
+          ${sp ? fact(bar ? 'Snap back' : 'Flicks', r.wf) + fact('Slow', r.ws) : ''}
+          ${sp && (r.ws || d.jumps.length) ? `<li>Jumps <b>${d.jumps.length}</b></li>` : ''}
           ${d.rest ? `<li>Jitter <b>${pct(d.rest.jitter, 2)}</b></li>` : ''}
         </ul>
         ${d.jumps.length ? `<p class="alert">Reading jumped ${d.jumps.length}× while moving (up to ${pct(maxJump, 0)}): likely a dirty or worn sensor.</p>` : ''}
         <div class="legend">
           <span><i style="background:var(--p-rest)"></i>at rest</span>
-          ${s.centered ? '<span><i style="background:var(--p-flick)"></i>after flick</span><span><i style="background:var(--p-slow)"></i>after slow move</span>' : ''}
+          ${sp ? `<span><i style="background:var(--p-flick)"></i>after ${bar ? 'snap back' : 'flick'}</span><span><i style="background:var(--p-slow)"></i>after slow move</span>` : ''}
           <span><i style="background:var(--in)"></i>in zone</span>
           <span><i style="background:var(--out)"></i>outside zone</span>
         </div>`;
@@ -905,6 +1027,11 @@ a { color: var(--accent); }
 
   // ---------- drawing ----------
   function circle(ctx, x, y, r) { ctx.beginPath(); ctx.arc(x, y, Math.max(r, 0.5), 0, Math.PI * 2); }
+  function rrect(ctx, x, y, w, h, r) {
+    ctx.beginPath();
+    if (ctx.roundRect) ctx.roundRect(x, y, w, h, r); else ctx.rect(x, y, w, h);
+  }
+  const xMark = (ctx, x, y, s) => { ctx.beginPath(); ctx.moveTo(x - s, y - s); ctx.lineTo(x + s, y + s); ctx.moveTo(x + s, y - s); ctx.lineTo(x - s, y + s); ctx.stroke(); };
 
   function draw(cv, v, trail, o) {
     const ctx = cv.getContext('2d');
@@ -913,7 +1040,7 @@ a { color: var(--accent); }
     const c = w / 2, r = c - 3 * dpr, k = r / o.range;
     const [ox, oy] = o.center || [0, 0];
     const X = (x) => c + (x - ox) * k, Y = (y) => c + (y - oy) * k;
-    ctx.clearRect(0, 0, w, w);
+    ctx.clearRect(0, 0, w, cv.height);
 
     ctx.fillStyle = colors.disc; circle(ctx, c, c, r); ctx.fill();
     ctx.strokeStyle = colors.grid; ctx.lineWidth = dpr;
@@ -950,11 +1077,7 @@ a { color: var(--accent); }
     }
     if (o.jumps && d && d.jumps.length) {
       ctx.strokeStyle = colors.bad; ctx.lineWidth = 1.5 * dpr;
-      const s = 4 * dpr;
-      for (const [jx, jy] of d.jumps) {
-        const px = X(jx), py = Y(jy);
-        ctx.beginPath(); ctx.moveTo(px - s, py - s); ctx.lineTo(px + s, py + s); ctx.moveTo(px + s, py - s); ctx.lineTo(px - s, py + s); ctx.stroke();
-      }
+      for (const [jx, jy] of d.jumps) xMark(ctx, X(jx), Y(jy), 4 * dpr);
     }
     if (trail.length > 1) {
       ctx.strokeStyle = colors.accent; ctx.lineWidth = 2 * dpr; ctx.lineCap = 'round';
@@ -984,16 +1107,95 @@ a { color: var(--accent); }
     else { ctx.fillStyle = col; ctx.fill(); }
   }
 
+  // Single axis as a horizontal bar. oneSided: rest at the left end (pedals), else rest in the middle.
+  function drawBar(cv, v, o) {
+    const ctx = cv.getContext('2d');
+    const w = cv.width, h = cv.height;
+    if (w < 2 || h < 2) return;
+    ctx.clearRect(0, 0, w, h);
+    const L = 6 * dpr, R = w - 6 * dpr, top = 3 * dpr, bot = h - (o.labels ? 15 * dpr : 3 * dpr);
+    const mid = (top + bot) / 2, rad = Math.min(8 * dpr, (bot - top) / 2);
+    const ox = o.center ? o.center[0] : 0;
+    const lo = o.oneSided ? 0 : -o.range, hi = o.range;
+    const X = (x) => L + ((x - ox) - lo) / (hi - lo) * (R - L);
+
+    ctx.fillStyle = colors.disc; rrect(ctx, L, top, R - L, bot - top, rad); ctx.fill();
+    ctx.strokeStyle = colors.grid; ctx.lineWidth = dpr;
+    ctx.beginPath();
+    for (const f of [0.25, 0.5, 0.75]) { const x = L + f * (R - L); ctx.moveTo(x, top + 2 * dpr); ctx.lineTo(x, bot - 2 * dpr); }
+    ctx.stroke();
+
+    ctx.save();
+    rrect(ctx, L, top, R - L, bot - top, rad); ctx.clip();
+    const d = o.d;
+    if (o.zone != null) {
+      const zc = o.zoneCenter ? o.zoneCenter[0] : 0;
+      const a = o.oneSided ? L : X(zc - o.zone), b = X(zc + o.zone);
+      ctx.fillStyle = o.inside ? colors['in-soft'] : colors['accent-soft'];
+      ctx.fillRect(a, top, b - a, bot - top);
+      ctx.strokeStyle = o.inside ? colors.in : colors.accent;
+      ctx.lineWidth = 1.5 * dpr;
+      ctx.setLineDash([4 * dpr, 3 * dpr]);
+      ctx.beginPath(); ctx.moveTo(b, top); ctx.lineTo(b, bot);
+      if (!o.oneSided) { ctx.moveTo(a, top); ctx.lineTo(a, bot); }
+      ctx.stroke();
+      ctx.setLineDash([]);
+    }
+    if (o.points && d) {
+      const row = (f) => top + (bot - top) * f;
+      if (d.rest) {
+        ctx.fillStyle = colors['p-rest']; ctx.globalAlpha = 0.5;
+        for (const p of d.rest.samples) ctx.fillRect(X(p[0]) - dpr / 2, row(0.18), dpr, row(0.42) - row(0.18));
+        ctx.globalAlpha = 1;
+      }
+      for (const [list, col, f] of [['flick', 'p-flick', 0.55], ['slow', 'p-slow', 0.78]]) {
+        for (const p of d[list]) {
+          circle(ctx, X(p[0]), row(f), 3.2 * dpr); ctx.fillStyle = colors[col]; ctx.fill();
+          if (o.zone != null && dist(p, d.origin) > o.zone) {
+            ctx.strokeStyle = colors.bad; ctx.lineWidth = 1.5 * dpr; circle(ctx, X(p[0]), row(f), 6 * dpr); ctx.stroke();
+          }
+        }
+      }
+    }
+    if (o.jumps && d && d.jumps.length) {
+      ctx.strokeStyle = colors.bad; ctx.lineWidth = 1.5 * dpr;
+      for (const [jx] of d.jumps) xMark(ctx, X(jx), mid, 4 * dpr);
+    }
+    ctx.restore();
+    ctx.strokeStyle = colors.ring; ctx.lineWidth = 1.2 * dpr; rrect(ctx, L, top, R - L, bot - top, rad); ctx.stroke();
+
+    if (o.labels) {
+      ctx.fillStyle = colors.muted;
+      ctx.font = `${10 * dpr}px system-ui, sans-serif`;
+      ctx.textBaseline = 'alphabetic';
+      ctx.textAlign = 'left'; ctx.fillText(o.oneSided ? '0' : '−' + fmtR(o.range), L, h - 3 * dpr);
+      ctx.textAlign = 'right'; ctx.fillText((o.oneSided ? '' : '+') + fmtR(o.range), R, h - 3 * dpr);
+      if (!o.oneSided) { ctx.textAlign = 'center'; ctx.fillText('0', (L + R) / 2, h - 3 * dpr); }
+      ctx.textAlign = 'left';
+    }
+
+    if (!v) return;
+    let x = X(v[0]);
+    const off = x < L + 4 * dpr || x > R - 4 * dpr;
+    x = Math.min(R - 4 * dpr, Math.max(L + 4 * dpr, x));
+    const col = o.zone != null ? (o.inside ? colors.in : colors.out) : colors.accent;
+    ctx.strokeStyle = col; ctx.lineWidth = 2 * dpr;
+    ctx.beginPath(); ctx.moveTo(x, top + 1 * dpr); ctx.lineTo(x, bot - 1 * dpr); ctx.stroke();
+    circle(ctx, x, mid, 5 * dpr);
+    if (off) { ctx.lineWidth = 2.5 * dpr; ctx.stroke(); } else { ctx.fillStyle = col; ctx.fill(); }
+  }
+
   function drawMinis(vals) {
     for (const m of minis) {
-      const v = vals[m.i];
-      draw(m.cv, v, trails[m.i], { range: 1 });
+      const v = vals[m.i], s = slots[m.i];
+      if (is1D(s)) drawBar(m.cv, v, { range: 1, oneSided: oneSided(s) });
+      else draw(m.cv, v, trails[m.i], { range: 1 });
       let t;
       if (wiz && wiz.step !== 'rest') {
-        if (!slots[m.i].centered) t = 'skipped';
+        if (!springs(s)) t = 'skipped';
         else {
-          const n = data[m.i][wiz.step].length;
-          t = `<span class="dots${n >= C.NEED ? ' full' : ''}">${'●'.repeat(n)}${'○'.repeat(C.NEED - n)}</span>`;
+          const n = data[m.i][wiz.step].length, need = needOf(s);
+          t = `<span class="dots${n >= need ? ' full' : ''}">${'●'.repeat(n)}${'○'.repeat(need - n)}</span>`;
         }
       } else t = v ? livePct(dist(v)) : '–';
       if (m.val.innerHTML !== t) m.val.innerHTML = t;
@@ -1002,12 +1204,18 @@ a { color: var(--accent); }
 
   function drawResults(vals) {
     for (const rc of rcards) {
-      const d = data[rc.i], v = vals[rc.i];
+      const d = data[rc.i], v = vals[rc.i], s = slots[rc.i];
       const rel = v ? dist(v, d.origin) : null;
       const inside = v ? rel <= d.zone : false;
       const o = { zone: d.zone, zoneCenter: d.origin, inside, d };
-      draw(rc.full, v, trails[rc.i], { ...o, range: 1, jumps: true });
-      draw(rc.zoom, v, trails[rc.i], { ...o, range: d.result.range, center: d.origin, points: true, labels: true });
+      if (is1D(s)) {
+        const one = oneSided(s);
+        drawBar(rc.full, v, { ...o, range: 1, oneSided: one, jumps: true, labels: true });
+        drawBar(rc.zoom, v, { ...o, range: d.result.range, center: d.origin, oneSided: one, points: true, labels: true });
+      } else {
+        draw(rc.full, v, trails[rc.i], { ...o, range: 1, jumps: true });
+        draw(rc.zoom, v, trails[rc.i], { ...o, range: d.result.range, center: d.origin, points: true, labels: true });
+      }
       const t = v ? `${livePct(rel)} · ${inside ? 'in zone' : 'outside'}` : '–';
       setText(rc.chip, t);
       rc.chip.className = 'zchip ' + (v ? (inside ? 'in' : 'out') : '');
@@ -1024,7 +1232,7 @@ a { color: var(--accent); }
     const key = n + ':' + nb + ':' + JSON.stringify(slots);
     if (key !== axesKey) {
       axesKey = key;
-      const tagOf = (j) => slots.map((s) => (s.ax === j ? s.tag + '·X' : s.ay === j ? s.tag + '·Y' : '')).filter(Boolean).join(' ');
+      const tagOf = (j) => slots.map((s) => (s.ax === j ? (is1D(s) ? s.tag : s.tag + '·X') : s.ay === j && !is1D(s) ? s.tag + '·Y' : '')).filter(Boolean).join(' ');
       $('axes').innerHTML = n
         ? Array.from({ length: n }, (_, j) => `<div class="axis"><span>Axis ${j}</span><span class="tag">${tagOf(j)}</span><div class="bar"><i></i></div><span class="v"></span></div>`).join('')
         : '<span class="empty">No controller.</span>';
@@ -1032,8 +1240,9 @@ a { color: var(--accent); }
     }
     for (let j = 0; j < n; j++) {
       const v = pad.axes[j], row = $('axes').children[j], bar = row.querySelector('i');
-      bar.style.left = (50 + Math.min(v, 0) * 50) + '%';
-      bar.style.width = (Math.abs(v) * 50) + '%';
+      const c = Math.max(-1, Math.min(1, v));
+      bar.style.left = (50 + Math.min(c, 0) * 50) + '%';
+      bar.style.width = (Math.abs(c) * 50) + '%';
       row.lastElementChild.textContent = (v >= 0 ? '+' : '') + v.toFixed(3);
     }
     for (let j = 0; j < nb; j++) $('btns').children[j].classList.toggle('on', pad.buttons[j].pressed || pad.buttons[j].value > 0.5);
@@ -1050,6 +1259,7 @@ a { color: var(--accent); }
     if (wiz) stepWizard(now, vals);
     vals.forEach((v, i) => {
       const t = trails[i];
+      if (!t) return;
       if (v) { t.push(v); if (t.length > C.TRAIL) t.shift(); } else t.length = 0;
     });
     if (screen === 'result') drawResults(vals); else drawMinis(vals);
