@@ -129,7 +129,9 @@ button:disabled { opacity: .45; cursor: default; }
 .mini canvas { width: 120px; height: 120px; }
 .mini .cap { font-size: .85em; color: var(--muted); font-variant-numeric: tabular-nums; }
 .mini .cap b { color: var(--text); font-weight: 600; }
-.dots { letter-spacing: 2px; color: var(--accent); }
+.dots { display: inline-flex; gap: 3px; vertical-align: middle; color: var(--accent); }
+.dots i { width: 8px; height: 8px; border-radius: 50%; border: 1.5px solid currentColor; box-sizing: border-box; }
+.dots i.on { background: currentColor; }
 .dots.full { color: var(--out); }
 .setup { margin-top: 18px; text-align: left; font-size: .9em; }
 .setup summary { cursor: pointer; color: var(--muted); text-align: center; list-style: none; }
@@ -1327,7 +1329,7 @@ a { color: var(--accent); }
         if (!springs(s)) t = 'skipped';
         else {
           const n = data[m.i][wiz.step].length, need = needOf(s);
-          t = `<span class="dots${n >= need ? ' full' : ''}">${'●'.repeat(n)}${'○'.repeat(need - n)}</span>`;
+          t = `<span class="dots${n >= need ? ' full' : ''}">${'<i class="on"></i>'.repeat(n)}${'<i></i>'.repeat(need - n)}</span>`;
         }
       } else t = v ? livePct(dist(v)) : '–';
       if (m.val.innerHTML !== t) m.val.innerHTML = t;
